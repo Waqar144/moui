@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SDL_VERSION: "3.4.18"
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: laytan/setup-odin@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          release: dev-2026-12
+
+      - uses: actions/cache@v4
+        with:
+          path: deps/cache
+          key: deps-${{ hashFiles('build.py') }}
+          restore-keys: deps-
+
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build pkg-config \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxtst-dev \
+            libwayland-dev libxkbcommon-dev wayland-protocols libegl-dev libgl-dev libdecor-0-dev \
+            libasound2-dev libpulse-dev libpipewire-0.3-dev \
+            libdbus-1-dev
+
+      - name: Cache SDL3
+        if: runner.os == 'Linux'
+        id: sdl-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/sdl3
+          key: sdl3-${{ runner.os }}-${{ env.SDL_VERSION }}
+
+      - name: Build SDL3
+        if: runner.os == 'Linux' && steps.sdl-cache.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o sdl.tar.gz "https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-$SDL_VERSION.tar.gz"
+          tar xf sdl.tar.gz
+          cmake -S "SDL3-$SDL_VERSION" -B sdl-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$HOME/sdl3" -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
+          cmake --build sdl-build && cmake --install sdl-build
+
+      - name: Linux library paths
+        if: runner.os == 'Linux'
+        run: |
+          LIBDIR="$HOME/sdl3/lib"; [ -d "$HOME/sdl3/lib64" ] && LIBDIR="$HOME/sdl3/lib64"
+          echo "LIBRARY_PATH=$LIBDIR" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$LIBDIR" >> "$GITHUB_ENV"
+
+      - name: macOS packages
+        if: runner.os == 'macOS'
+        run: |
+          brew install sdl3
+          echo "LIBRARY_PATH=$(brew --prefix)/lib" >> "$GITHUB_ENV"
+
+      - name: MSVC environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Check
+        if: runner.os != 'Windows'
+        run: python3 build.py check
+      - name: Check (Windows)
+        if: runner.os == 'Windows'
+        run: python build.py check
+
+      - name: Test
+        if: runner.os != 'Windows'
+        run: python3 build.py test -- -define:ODIN_TEST_LOG_STATE_CHANGES=true -define:ODIN_TEST_FANCY=false
+      - name: Test (Windows)
+        if: runner.os == 'Windows'
+        run: python build.py test -- "-define:ODIN_TEST_LOG_STATE_CHANGES=true" "-define:ODIN_TEST_FANCY=false"

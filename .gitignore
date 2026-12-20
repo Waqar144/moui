@@ -1,0 +1,5 @@
+deps/
+build/
+testdata/fonts/NotoColorEmoji.ttf
+__pycache__/
+*.pyc
