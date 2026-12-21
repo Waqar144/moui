@@ -11,7 +11,7 @@ import "core:time"
 import "gui:touch"
 import "gui:widgets"
 import sdl "vendor:sdl3"
-import stbi "gui:c/stb"
+import stbi "vendor:stb/image"
 
 Input :: widgets.Input
 

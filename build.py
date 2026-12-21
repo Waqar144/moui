@@ -3,8 +3,12 @@
 
 Usage: ./build.py <target> [asan] [-- args]
   targets: check (default) | test | deps | clean-deps
-  deps: downloads and builds clay, freetype, harfbuzz, stb into deps/, and NotoColorEmoji.ttf
+  deps: downloads and builds clay, freetype, harfbuzz into deps/, and NotoColorEmoji.ttf
         into testdata/fonts/ (used by standalone tests and CI).
+
+Host apps can import this module (e.g. via importlib) and call:
+  collections()  -> ['-collection:gui=...', '-collection:deps=...']
+  deps()         -> downloads and builds clay, freetype, harfbuzz into deps/
 """
 
 import hashlib
@@ -85,8 +89,6 @@ HARFBUZZ_DEFINES = [
     "hb_free_impl=hb_free_impl",
 ]
 
-STB_SOURCES = ["stb_image.c", "stb_image_write.c", "stb_image_resize2.c"]
-
 CLAY_WASM_BRANCH = "} else when ODIN_ARCH == .wasm32 || ODIN_ARCH == .wasm64p32 {"
 CLAY_BSD_BRANCH = (
     "} else when ODIN_OS == .FreeBSD || ODIN_OS == .OpenBSD || ODIN_OS == .NetBSD {\n"
@@ -142,6 +144,17 @@ def odin_root():
     return Path(r.stdout.strip())
 
 
+def check_vendor_stb():
+    """stb is shipped as source only on Linux/BSD: build it once into the Odin install."""
+    if IS_WIN or IS_MAC:
+        return
+    root = odin_root()
+    if (root / "vendor/stb/lib/stb_image.a").exists():
+        return
+    print("odin vendor: building vendor/stb/src")
+    run(["sh", "build_stb.sh", "unix"], cwd=root / "vendor/stb/src")
+
+
 def sha256(path):
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -157,7 +170,8 @@ def file_hashes(paths):
 def fetch(name):
     ver, want, url_tmpl = DEPS[name]
     url = url_tmpl.format(v=ver)
-    ext = "".join(Path(url.split("/")[-1]).suffixes)
+    filename = url.split("/")[-1]
+    ext = ".tar.xz" if filename.endswith(".tar.xz") else "".join(Path(filename).suffixes[-2:] if filename.endswith(".tar.gz") else [Path(filename).suffix])
     dst = CACHE / f"{name}-{ver}{ext}"
     CACHE.mkdir(parents=True, exist_ok=True)
     if dst.exists():
@@ -321,8 +335,16 @@ def patch_clay():
     c.write_text(src.replace(CLAY_CONTEXT_DECL, CLAY_CONTEXT_TLS, 1))
 
 
-def deps():
-    t = host_target()
+def collections():
+    """Odin -collection flags for host apps using moui (gui: and deps: for clay)."""
+    return list(COLLECTIONS)
+
+
+def deps(target=None):
+    """Downloads and builds clay, freetype, and harfbuzz into moui/deps/."""
+    t = target or host_target()
+    if target is None:
+        check_vendor_stb()
     # clay
     d = DEPS_DIR / "clay"
     unpack(
@@ -365,19 +387,9 @@ def deps():
                  c_lib(t, out, [d / "src" / f for f in files], "-Os", defines, cxx=True, hidden=True)),
     )
 
-    # stb
-    src = odin_root() / "vendor" / "stb" / "src"
-    files = [src / n for n in STB_SOURCES] + [src / (Path(n).stem + ".h") for n in STB_SOURCES]
-    missing = [str(f) for f in files if not f.exists()]
-    if missing:
-        die(f"missing in the Odin install: {', '.join(missing)}")
-    out = t.lib_dir / f"stb{LIB}"
-    key = "\n".join([t.name, *c_flags(t, "-O2", hidden=True), *file_hashes(files)])
-    if not up_to_date(f"stb.{t.name}", key, [out]):
-        c_lib(t, out, files[:len(STB_SOURCES)], "-O2", hidden=True)
-        write_stamp(f"stb.{t.name}", key)
 
-    # emoji test font
+def test_assets():
+    """Downloads NotoColorEmoji.ttf into testdata/fonts/ for standalone tests."""
     ver, want, _ = DEPS["noto-emoji-colrv1"]
     if not up_to_date("noto-emoji-colrv1", f"{ver}\n{want}", [EMOJI_FONT]):
         EMOJI_FONT.parent.mkdir(parents=True, exist_ok=True)
@@ -397,13 +409,8 @@ def has_tests(p):
     return any(p.glob("*_test.odin"))
 
 
-def lib_defines():
-    return [
-        f"-define:MOUI_FREETYPE_LIB={os.path.relpath(LIB_DIR / ('freetype' + LIB), ROOT / 'c/freetype').replace(os.sep, '/')}",
-        f"-define:MOUI_HARFBUZZ_LIB={os.path.relpath(LIB_DIR / ('harfbuzz' + LIB), ROOT / 'c/harfbuzz').replace(os.sep, '/')}",
-        f"-define:MOUI_STB_LIB={os.path.relpath(LIB_DIR / ('stb' + LIB), ROOT / 'c/stb').replace(os.sep, '/')}",
-        f"-define:GUI_TEST_ASSETS={TEST_ASSETS}",
-    ]
+def test_defines():
+    return [f"-define:GUI_TEST_ASSETS={TEST_ASSETS}"]
 
 
 def parallel(jobs):
@@ -447,17 +454,20 @@ def main():
         return
     if target == "deps":
         deps()
+        test_assets()
         return
     if target not in ("check", "test"):
         die("usage: build.py [check|test|deps|clean-deps] [asan] [-- args]")
 
     deps()
-    defines = lib_defines()
+    test_assets()
+    defines = test_defines()
 
     if target == "check":
-        pkgs = packages() + [ROOT / "c" / n for n in ("freetype", "harfbuzz", "stb")]
+        pkgs = packages() + [ROOT / "c" / n for n in ("freetype", "harfbuzz")]
         def check(p):
-            code, out = capture(["odin", "check", p, *COLLECTIONS, *defines, *VET, "-no-entry-point"])
+            pkg_defs = defines if p.name == "backend" else []
+            code, out = capture(["odin", "check", p, *COLLECTIONS, *pkg_defs, *VET, "-no-entry-point"])
             return (f"exit code {code}" if code != 0 else None), out
         parallel([(p.relative_to(ROOT).as_posix(), lambda p=p: check(p)) for p in pkgs])
         return
@@ -469,9 +479,10 @@ def main():
 
         def run_test(p):
             bin_path = build_dir / f"test_{p.name}{EXE}"
+            pkg_defs = defines if p.name == "backend" else []
             code, out = capture([
                 "odin", "build", p, "-build-mode:test", f"-out:{bin_path}",
-                *COLLECTIONS, *defines, "-debug", *VET, *san, *LINK, *extra,
+                *COLLECTIONS, *pkg_defs, "-debug", *VET, *san, *LINK, *extra,
             ])
             if code != 0:
                 return f"build failed (exit {code})", out

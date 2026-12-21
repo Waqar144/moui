@@ -11,19 +11,19 @@ import "core:sync"
 
 when ODIN_PLATFORM_SUBTARGET == .Android {
 	when ODIN_ARCH == .arm64 {
-		LIB_PATH :: #config(MOUI_HARFBUZZ_LIB, "../../deps/lib/android/arm64-v8a/harfbuzz.a")
+		LIB_PATH :: "../../deps/lib/android/arm64-v8a/harfbuzz.a"
 	} else {
-		LIB_PATH :: #config(MOUI_HARFBUZZ_LIB, "../../deps/lib/android/x86_64/harfbuzz.a")
+		LIB_PATH :: "../../deps/lib/android/x86_64/harfbuzz.a"
 	}
 	foreign import lib {LIB_PATH, "system:m"} // pthread is in bionic's libc
 } else when ODIN_OS == .Windows {
-	LIB_PATH :: #config(MOUI_HARFBUZZ_LIB, "../../deps/lib/harfbuzz.lib")
+	LIB_PATH :: "../../deps/lib/harfbuzz.lib"
 	foreign import lib {LIB_PATH}
 } else when ODIN_OS == .Darwin {
-	LIB_PATH :: #config(MOUI_HARFBUZZ_LIB, "../../deps/lib/harfbuzz.a")
+	LIB_PATH :: "../../deps/lib/harfbuzz.a"
 	foreign import lib {LIB_PATH}
 } else {
-	LIB_PATH :: #config(MOUI_HARFBUZZ_LIB, "../../deps/lib/harfbuzz.a")
+	LIB_PATH :: "../../deps/lib/harfbuzz.a"
 	foreign import lib {LIB_PATH, "system:m", "system:pthread"}
 }
 

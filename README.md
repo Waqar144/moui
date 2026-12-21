@@ -1,19 +1,21 @@
 # moui
 
 An immediate-mode UI toolkit on Clay + SDL3. It is a library, not an app: it imports only
-`deps:clay`, `core:*`, `vendor:*` (SDL3), its own C bindings (`gui:c/freetype`, `gui:c/harfbuzz`,
-`gui:c/stb`), and its own `gui:*` packages, never anything from an app. The collection name is
+`deps:clay`, `core:*`, `vendor:*` (SDL3, `vendor:stb/image`), its own C bindings (`gui:c/freetype`,
+`gui:c/harfbuzz`), and its own `gui:*` packages, never anything from an app. The collection name is
 `gui:` (`-collection:gui=<path/to/moui>` on the compiler line).
 
-## Library configuration (`#config`)
+## Dependencies and build helpers
 
-Host apps provide paths to their compiled static libraries using Odin `#config` defines (relative
-to `moui/c/<lib>/`, because Odin's `foreign import` rejects absolute paths):
+`moui` owns and builds its own C dependencies (`clay`, `freetype`, `harfbuzz`) into `deps/` via
+`build.py`. No `-define:MOUI_*_LIB` overrides are needed.
 
-- `-define:MOUI_FREETYPE_LIB=<rel-path-to-freetype.a/.lib>` (default: `../../deps/lib/freetype.{a,lib}`)
-- `-define:MOUI_HARFBUZZ_LIB=<rel-path-to-harfbuzz.a/.lib>` (default: `../../deps/lib/harfbuzz.{a,lib}`)
-- `-define:MOUI_STB_LIB=<rel-path-to-stb.a/.lib>` (default: `../../deps/lib/stb.{a,lib}`)
-- `-define:GUI_TEST_ASSETS=<path-to-test-assets>` (tests only; default: `assets`, standalone tests use `testdata`)
+Host apps can import `build.py` (e.g. via `importlib`) and reuse:
+
+- `moui_build.deps()` — downloads and builds `clay`, `freetype`, and `harfbuzz` into `moui/deps/`.
+- `moui_build.collections()` — returns `["-collection:gui=<moui>", "-collection:deps=<moui>/deps"]`.
+
+For standalone tests, `GUI_TEST_ASSETS` defaults to `assets` and is set to `testdata` by `build.py`.
 
 Standalone check and test (downloads/builds `deps/` automatically):
 
@@ -47,7 +49,7 @@ Every package below is a separate import (e.g. `import "gui:widgets"`).
   Clay layout (`layout.odin`).
 - `testkit/`: headless UI test harness (offscreen software renderer, Clay setup, golden PNG
   comparison) used by the widget and backend tests.
-- `c/`: minimal Odin bindings for FreeType (`c/freetype`), HarfBuzz (`c/harfbuzz`), and stb (`c/stb`).
+- `c/`: minimal Odin bindings for FreeType (`c/freetype`) and HarfBuzz (`c/harfbuzz`).
 
 ## Host contract
 

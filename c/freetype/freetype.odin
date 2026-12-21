@@ -10,16 +10,16 @@ import "core:sync"
 
 when ODIN_PLATFORM_SUBTARGET == .Android {
 	when ODIN_ARCH == .arm64 {
-		LIB_PATH :: #config(MOUI_FREETYPE_LIB, "../../deps/lib/android/arm64-v8a/freetype.a")
+		LIB_PATH :: "../../deps/lib/android/arm64-v8a/freetype.a"
 	} else {
-		LIB_PATH :: #config(MOUI_FREETYPE_LIB, "../../deps/lib/android/x86_64/freetype.a")
+		LIB_PATH :: "../../deps/lib/android/x86_64/freetype.a"
 	}
 	foreign import lib {LIB_PATH}
 } else when ODIN_OS == .Windows {
-	LIB_PATH :: #config(MOUI_FREETYPE_LIB, "../../deps/lib/freetype.lib")
+	LIB_PATH :: "../../deps/lib/freetype.lib"
 	foreign import lib {LIB_PATH}
 } else {
-	LIB_PATH :: #config(MOUI_FREETYPE_LIB, "../../deps/lib/freetype.a")
+	LIB_PATH :: "../../deps/lib/freetype.a"
 	foreign import lib {LIB_PATH}
 }
 

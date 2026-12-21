@@ -7,7 +7,7 @@ package backend
 // - COLRv1 (the bundled Noto Color Emoji, vector): HarfBuzz's raster library draws the glyph;
 // - CBDT (bitmap, e.g. a distribution's Noto Color Emoji, the fallback): each glyph is a PNG at
 //   the 109 px strike, taken straight from the font bytes (hb_ot_color_glyph_reference_png),
-//   decoded with stb_image and shrunk with stb_image_resize2.
+//   decoded with stb_image and shrunk with stb_image_resize2 (vendor:stb/image).
 // Either way the glyph's box (advance x ascender..descender, 1.25 x 1.17 em in Noto) fills the
 // texture.
 
@@ -17,7 +17,7 @@ import "core:log"
 import "core:unicode/utf8"
 import hb "gui:c/harfbuzz"
 import sdl "vendor:sdl3"
-import stbi "gui:c/stb"
+import stbi "vendor:stb/image"
 
 EMOJI_NATIVE_SIZE :: 109 // strike size of Noto Color Emoji
 EMOJI_ADVANCE :: 1.2 // cluster width in em
@@ -216,7 +216,7 @@ emoji_rgba :: proc(cluster: string, tw, th: int, out: []u8) -> bool {
 	pixels := stbi.load_from_memory(data, c.int(n), &w, &h, &ch, 4)
 	if pixels == nil {return false}
 	defer stbi.image_free(pixels)
-	resized := stbi.resize_uint8_srgb(pixels, w, h, i64(w) * 4, raw_data(out), c.int(tw), c.int(th), i64(tw) * 4, .RGBA)
+	resized := stbi.resize_uint8_srgb(pixels, auto_cast w, auto_cast h, i64(w) * 4, raw_data(out), auto_cast tw, auto_cast th, i64(tw) * 4, .RGBA)
 	return resized != nil
 }
 
