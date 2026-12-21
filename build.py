@@ -340,6 +340,18 @@ def collections():
     return list(COLLECTIONS)
 
 
+def copy_runtime_dlls():
+    """Windows: SDL3 is linked as a DLL; Odin ships it, so copy it next to the test binaries."""
+    if not IS_WIN:
+        return
+    dll = odin_root() / "vendor/sdl3/SDL3.dll"
+    if not dll.exists():
+        die(f"{dll} not found in the Odin install")
+    out = ROOT / "build" / dll.name
+    out.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(dll, out)
+
+
 def deps(target=None):
     """Downloads and builds clay, freetype, and harfbuzz into moui/deps/."""
     t = target or host_target()
@@ -475,6 +487,7 @@ def main():
     if target == "test":
         build_dir = ROOT / "build"
         build_dir.mkdir(exist_ok=True)
+        copy_runtime_dlls()
         san = ["-sanitize:address"] if mode == "asan" else []
 
         def run_test(p):
