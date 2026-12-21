@@ -9,6 +9,7 @@ Usage: ./build.py <target> [asan] [-- args]
 
 import hashlib
 import os
+import platform
 import re
 import shlex
 import shutil
@@ -77,6 +78,7 @@ HARFBUZZ_DEFINES = [
     "HB_NO_SETLOCALE",
     "HB_NO_BUFFER_SERIALIZE",
     "HB_NO_BUFFER_MESSAGE",
+    "HB_NO_BUFFER_VERIFY",
     "hb_malloc_impl=hb_malloc_impl",
     "hb_calloc_impl=hb_calloc_impl",
     "hb_realloc_impl=hb_realloc_impl",
@@ -235,7 +237,7 @@ def clay_lib_dir():
     if IS_WIN:
         return "windows"
     if IS_MAC:
-        return "macos"
+        return "macos-arm64" if platform.machine() == "arm64" else "macos"
     if IS_BSD:
         return "bsd"
     return "linux"
