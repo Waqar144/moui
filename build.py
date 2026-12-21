@@ -506,7 +506,12 @@ def main():
                 return f"exit code {code}", out + run_out
             return None, out + run_out
 
-        parallel([(p.relative_to(ROOT).as_posix(), lambda p=p: run_test(p)) for p in packages() if has_tests(p)])
+        def py_test():
+            code, out = capture([sys.executable, "-m", "unittest", "-q", "buildlib_test"])
+            return (f"exit code {code}" if code != 0 else None), out
+
+        parallel([(p.relative_to(ROOT).as_posix(), lambda p=p: run_test(p)) for p in packages() if has_tests(p)]
+                 + [("buildlib_test.py", py_test)])
 
 
 if __name__ == "__main__":
