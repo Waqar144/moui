@@ -271,7 +271,7 @@ def c_flags(t, opt, cxx=False, hidden=False):
         if cxx:
             flags += ["/std:c++17", "/EHs-c-", "/GR-"]
         return flags
-    flags = [opt, "-fPIC", "-w"]
+    flags = [opt, "-fPIC", "-w", "-ffunction-sections", "-fdata-sections"]
     if hidden:
         flags += ["-fvisibility=hidden"]
     if cxx:
