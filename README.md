@@ -13,7 +13,7 @@ to `moui/c/<lib>/`, because Odin's `foreign import` rejects absolute paths):
 - `-define:MOUI_FREETYPE_LIB=<rel-path-to-freetype.a/.lib>` (default: `../../deps/lib/freetype.{a,lib}`)
 - `-define:MOUI_HARFBUZZ_LIB=<rel-path-to-harfbuzz.a/.lib>` (default: `../../deps/lib/harfbuzz.{a,lib}`)
 - `-define:MOUI_STB_LIB=<rel-path-to-stb.a/.lib>` (default: `../../deps/lib/stb.{a,lib}`)
-- `-define:GUI_TEST_ASSETS=<path-to-test-assets>` (default: `assets`; standalone tests use `testdata`)
+- `-define:GUI_TEST_ASSETS=<path-to-test-assets>` (tests only; default: `assets`, standalone tests use `testdata`)
 
 Standalone check and test (downloads/builds `deps/` automatically):
 
@@ -24,27 +24,30 @@ Standalone check and test (downloads/builds `deps/` automatically):
 
 ## Packages
 
-Every package below is a separate import (`import "gui:widgets"`).
+Every package below is a separate import (e.g. `import "gui:widgets"`).
 
-- `gui/widgets`: the widgets and their platform contract: `Input` (keys, mouse, wheel, touch,
+- `widgets/`: the widgets and their platform contract: `Input` (keys, mouse, wheel, touch,
   time, screen size), `Key`, `Cursor`; host hooks `text_measurer`, `text_box_measurer` and `set_clipboard`;
   `Text_Edit` (single- or multi-line, masked, with or without undo; `text_edit_view` bare, `text_field` framed), `button`, `icon_button`, `pressed`,
   `app_bar_config`, `menu_panel`, `menu_at`, `menu_item`, `popup_panel`, `modal_backdrop`, `modal_panel`;
   their style structs, `Text_Font`;
   `Draw_List` (what a `clay.Custom` element draws), `Scroll_Area` (wheel/touch scrolling of
   Clay containers), `popup_fade` / `slide_panel_offset` (over an `anim.Animator`).
-- `gui/backend`: the only SDL package. Window and event loop, SDL events -> `widgets.Input`
+- `backend/`: the only SDL package. Window and event loop, SDL events -> `widgets.Input`
   (`platform_input`), Clay render commands -> `SDL_Renderer` (`clay_sdl_render`), fonts from a
   `[]Font_Def` with FreeType + HarfBuzz (`text_init`), colour emoji.
-- `gui/textwrap`: pure word wrapping and byte-offset/position maths for `Text_Edit`.
-- `gui/vlist`: pure logic of a virtualised list: height cache, visible range, spacers,
+- `textwrap/`: pure word wrapping and byte-offset/position maths for `Text_Edit`.
+- `vlist/`: pure logic of a virtualised list: height cache, visible range, spacers,
   anchoring, edge triggers; the UI measures with Clay and feeds it numbers.
-- `gui/anim`: time-based helpers: `Tween`, `Animator` (ID-keyed fade / approach / hover colour), caret blink,
+- `anim/`: time-based helpers: `Tween`, `Animator` (ID-keyed fade / approach / hover colour), caret blink,
   smooth scrolling.
-- `gui/touch`: one-finger gestures: tap vs drag, release velocity, fling.
-- `gui/glyphatlas`: pure shelf packer for a glyph atlas.
-- `gui/emojigrid`: grid of cells in titled sections: geometry and keyboard nav (`grid.odin`),
+- `touch/`: one-finger gestures: tap vs drag, release velocity, fling.
+- `glyphatlas/`: pure shelf packer for a glyph atlas.
+- `emojigrid/`: grid of cells in titled sections: geometry and keyboard nav (`grid.odin`),
   Clay layout (`layout.odin`).
+- `testkit/`: headless UI test harness (offscreen software renderer, Clay setup, golden PNG
+  comparison) used by the widget and backend tests.
+- `c/`: minimal Odin bindings for FreeType (`c/freetype`), HarfBuzz (`c/harfbuzz`), and stb (`c/stb`).
 
 ## Host contract
 
@@ -69,7 +72,7 @@ The host owns the window, all application state and the memory Clay runs in. Per
 An icon is a character of an icon font, drawn as ordinary text. Register the font as one more
 `Font_Def` in `text_init` and pass the glyph string to `widgets.icon_button`. Use a font whose
 icons are single characters, ideally in the Private Use Area (U+E000..U+F8FF): the colour-emoji
-path (`gui/backend/emoji.odin`) only treats ranges from U+00A9/U+2600 up as emoji, so PUA
+path (`backend/emoji.odin`) only treats ranges from U+00A9/U+2600 up as emoji, so PUA
 characters take the normal text path.
 
 `tools/icons/build_icons.py` builds such a font and the matching Odin enum from single-path
@@ -85,7 +88,7 @@ box as your text; every other option is in the script's docstring.
 
 ## Theming and shadows
 
-`gui/widgets` provides an opt-in built-in palette in `gui/widgets/theme.odin`: `theme_dark()` and
+`widgets/` provides an opt-in built-in palette in `widgets/theme.odin`: `theme_dark()` and
 `theme_light()` return a `Theme` of generic UI tokens (surfaces, text, borders, accent/semantic
 colours, elevation shadow settings, radii and `control_h`). Style builders (`button_style`,
 `icon_button_style`, `menu_style`, `popup_style`, `modal_style`, `text_edit_style`,
@@ -95,7 +98,7 @@ colours, elevation shadow settings, radii and `control_h`). Style builders (`but
 `Popup_Style` and `Modal_Style` carry optional `shadow_color`, `shadow_blur` and
 `shadow_offset_y` fields (zero-valued = no shadow). When set, `popup_panel`, `menu_panel`,
 `menu_at` and `modal_panel` attach a `^widgets.Panel_Shadow` (allocated in
-`context.temp_allocator`) to `ElementDeclaration.userData`, which `gui/backend` draws as a soft
+`context.temp_allocator`) to `ElementDeclaration.userData`, which `backend/` draws as a soft
 feathered multi-ring shadow behind the rectangle. Hosts can also emit shadows explicitly in a
 `Draw_List` via `widgets.draw_shadow`.
 
@@ -165,7 +168,7 @@ main :: proc() {
 
 ## Tests
 
-Pure packages and the widgets have unit tests next to the code (`*_test.odin`): `widgets`,
-`textwrap`, `vlist`, `anim`, `touch`, `glyphatlas`, `emojigrid` (grid logic plus a headless
-Clay layout test) and `backend` (text and emoji, which need the built fonts). Run them with
-`./build.py test` in this repository.
+Pure packages, the widgets, and `testkit` have unit tests next to the code (`*_test.odin`):
+`widgets`, `textwrap`, `vlist`, `anim`, `touch`, `glyphatlas`, `emojigrid` (grid logic plus a
+headless Clay layout test), `testkit`, and `backend` (text and emoji, which need the built fonts).
+Run them with `./build.py test`.
