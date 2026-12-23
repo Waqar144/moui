@@ -27,11 +27,14 @@ Button_Style :: struct {
 	radius:      f32,
 	height:      f32,
 	pad_x:       u16,
+	icon_font:   Text_Font, // the font of an icon before the label (button `icon`)
+	icon_fg:     clay.Color, // {} = fg
+	icon_gap:    u16, // between the icon and the label
 }
 
 // Text button with a centred label; width Fit by default. A disabled button ignores the pointer
 // and is drawn muted. hovered is the previous frame's hit test, so the background is known
-// before the element opens.
+// before the element opens. `icon`: optional glyph (text in st.icon_font) before the label.
 button :: proc(
 	st: Button_Style,
 	i: ^Input,
@@ -39,18 +42,21 @@ button :: proc(
 	label: string,
 	width := clay.SizingAxis{},
 	enabled := true,
+	icon := "",
 ) -> (
 	clicked, hovered: bool,
 ) {
 	hovered = enabled && clay.PointerOver(id) // previous frame's hit test, as clay.Hovered()
 	bg, fg, border := st.bg_hover if hovered else st.bg, st.fg, st.border
+	icon_fg := st.icon_fg if st.icon_fg != {} else fg
 	if hovered && i.mouse_down && st.bg_press != {} {bg = st.bg_press}
-	if !enabled {bg, fg, border = st.disabled_bg, st.disabled_fg, {}}
+	if !enabled {bg, fg, icon_fg, border = st.disabled_bg, st.disabled_fg, st.disabled_fg, {}}
 	if clay.UI(id)(
 	{
 		layout = {
 			sizing = {width, clay.SizingFixed(st.height)},
 			padding = {st.pad_x, st.pad_x, 0, 0},
+			childGap = st.icon_gap,
 			childAlignment = {.Center, .Center},
 		},
 		backgroundColor = bg,
@@ -59,6 +65,18 @@ button :: proc(
 	},
 	) {
 		if hovered {clicked = i.clicked}
+		if icon != "" {
+			clay.Text(
+				icon,
+				{
+					fontId = st.icon_font.id,
+					fontSize = st.icon_font.size,
+					textColor = icon_fg,
+					lineHeight = u16(st.icon_font.line_h),
+					wrapMode = .None,
+				},
+			)
+		}
 		clay.Text(
 			label,
 			{fontId = st.font.id, fontSize = st.font.size, textColor = fg, lineHeight = u16(st.font.line_h), wrapMode = .None},

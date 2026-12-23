@@ -155,3 +155,46 @@ test_slider :: proc(t: ^testing.T) {
 	h_click_at(h, {box.x + box.width / 2, box.y + 100})
 	testing.expect_value(t, s.changes, n)
 }
+
+@(test)
+test_button_icon :: proc(t: ^testing.T) {
+	State :: struct {
+		enabled: bool,
+		clicks:  int,
+		st:      widgets.Button_Style,
+	}
+	dark := widgets.theme_dark()
+	font := widgets.Text_Font {
+		id     = 0,
+		size   = 13,
+		line_h = 18,
+	}
+	s := State {
+		enabled = true,
+		st      = widgets.button_style(&dark, font),
+	}
+	s.st.icon_font, s.st.icon_gap = font, 6
+
+	h := h_open(t, {400, 200})
+	h.user = &s
+	h.build = proc(h: ^H) {
+		s := (^State)(h.user)
+		if clay.UI(clay.ID("root"))({layout = {sizing = {clay.SizingGrow(), clay.SizingGrow()}}}) {
+			clicked, _ := widgets.button(s.st, &h.inp, clay.ID("btn"), "Open", enabled = s.enabled, icon = "+")
+			if clicked {s.clicks += 1}
+			widgets.button(s.st, &h.inp, clay.ID("plain"), "Open")
+		}
+	}
+	h_frame(h)
+	testing.expect(t, h_has_text(h, "+"), "shows the icon")
+	btn, _ := h_element(h, clay.ID("btn"))
+	plain, _ := h_element(h, clay.ID("plain"))
+	testing.expect(t, btn.width > plain.width + 6, "the icon and the gap widen the button")
+
+	testing.expect(t, h_click(h, clay.ID("btn")))
+	testing.expect_value(t, s.clicks, 1)
+	s.enabled = false
+	h_frame(h)
+	testing.expect(t, h_click(h, clay.ID("btn")))
+	testing.expect_value(t, s.clicks, 1)
+}

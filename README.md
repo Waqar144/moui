@@ -72,7 +72,8 @@ The host owns the window, all application state and the memory Clay runs in. Per
 ## Icons
 
 An icon is a character of an icon font, drawn as ordinary text. Register the font as one more
-`Font_Def` in `text_init` and pass the glyph string to `widgets.icon_button`. Use a font whose
+`Font_Def` in `text_init` and pass the glyph string to `widgets.icon_button`, or as the `icon` of
+`widgets.button` (with `Button_Style.icon_font`) and `widgets.menu_item`. Use a font whose
 icons are single characters, ideally in the Private Use Area (U+E000..U+F8FF): the colour-emoji
 path (`backend/emoji.odin`) only treats ranges from U+00A9/U+2600 up as emoji, so PUA
 characters take the normal text path.
