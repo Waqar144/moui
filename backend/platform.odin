@@ -92,6 +92,55 @@ platform_window_size :: proc() -> [2]f32 {
 	return {f32(w), f32(h)}
 }
 
+// Where a window is, for an app to keep between runs.
+Window_Geometry :: struct {
+	w, h:      i32, // the size when not maximized
+	x, y:      i32, // meaningful only when `placed`
+	placed:    bool, // the position is known (Wayland does not tell it)
+	maximized: bool,
+}
+
+// Reads the window's geometry into `g`. A maximized, minimized or fullscreen window keeps the
+// normal size and position `g` had.
+platform_get_geometry :: proc(g: ^Window_Geometry) {
+	flags := sdl.GetWindowFlags(plat.window)
+	g.maximized = .MAXIMIZED in flags
+	if .MAXIMIZED in flags || .FULLSCREEN in flags || .MINIMIZED in flags {return}
+	sdl.GetWindowSize(plat.window, &g.w, &g.h)
+	g.placed = sdl.GetCurrentVideoDriver() != "wayland" && sdl.GetWindowPosition(plat.window, &g.x, &g.y)
+}
+
+// Puts the window at `g`: at its position if that is still on a display, and no larger than the
+// display. For a new window give platform_init the same size, so that it does not open at another.
+platform_set_geometry :: proc(g: Window_Geometry) {
+	if g.placed && on_some_display(g.x, g.y) {sdl.SetWindowPosition(plat.window, g.x, g.y)}
+	w, h := g.w, g.h
+	bounds: sdl.Rect
+	if sdl.GetDisplayUsableBounds(sdl.GetDisplayForWindow(plat.window), &bounds) {
+		w, h = min(w, bounds.w), min(h, bounds.h)
+	}
+	cur_w, cur_h: c.int
+	sdl.GetWindowSize(plat.window, &cur_w, &cur_h)
+	if w != cur_w || h != cur_h {sdl.SetWindowSize(plat.window, w, h)}
+	if g.maximized {sdl.MaximizeWindow(plat.window)}
+}
+
+// Whether a window at (x, y) can be reached: a point of its title area is on a connected display.
+@(private = "file")
+on_some_display :: proc(x, y: i32) -> bool {
+	n: c.int
+	ids := sdl.GetDisplays(&n)
+	if ids == nil {return false}
+	defer sdl.free(ids)
+	px, py := x + 60, y + 10
+	for id in ids[:n] {
+		b: sdl.Rect
+		if !sdl.GetDisplayUsableBounds(id, &b) {continue}
+		if px >= b.x && px < b.x + b.w && py >= b.y && py < b.y + b.h {return true}
+	}
+	return false
+}
+
 platform_density :: proc() -> f32 {
 	d := sdl.GetWindowPixelDensity(plat.window)
 	return d if d > 0 else 1

@@ -36,8 +36,9 @@ Every package below is a separate import (e.g. `import "gui:widgets"`).
   `Draw_List` (what a `clay.Custom` element draws), `Scroll_Area` (wheel/touch scrolling of
   Clay containers), `Scrollbar` (overlay thumb of a container, draggable, fades out), `popup_fade` / `slide_panel_offset` (over an `anim.Animator`).
 - `backend/`: the only SDL package. Window and event loop, SDL events -> `widgets.Input`
-  (`platform_input`), Clay render commands -> `SDL_Renderer` (`clay_sdl_render`), fonts from a
-  `[]Font_Def` with FreeType + HarfBuzz (`text_init`), colour emoji.
+  (`platform_input`), the window's geometry to keep between runs (`platform_get_geometry`,
+  `platform_set_geometry`), Clay render commands -> `SDL_Renderer` (`clay_sdl_render`), fonts from a
+  `[]Font_Def` with FreeType + HarfBuzz (`text_init`; `text_set_font_size` resizes one), colour emoji.
 - `textwrap/`: pure word wrapping and byte-offset/position maths for `Text_Edit`.
 - `vlist/`: pure logic of a virtualised list: height cache, visible range, spacers,
   anchoring, edge triggers; the UI measures with Clay and feeds it numbers.
