@@ -291,3 +291,20 @@ ft_failed_reopen_draws_nothing :: proc(t: ^testing.T) {
 	_, ok = ft_measure(5, 14, "Hello")
 	testing.expect(t, !ok)
 }
+
+// A new font size takes effect at the next text_set_density, at the same density too, and leaves
+// the other fonts alone, also one that shared the opened font.
+@(test)
+ft_font_size_change :: proc(t: ^testing.T) {
+	sync.guard(&text_test_lock)
+	surf, ok := open_fonts(t, 1)
+	defer close_fonts(surf)
+	if !ok {return}
+	before, _ := ft_measure(0, 14, "Hello")
+	text_set_font_size(0, 28)
+	text_set_density(TEST_ASSETS, 1)
+	after, _ := ft_measure(0, 28, "Hello")
+	shared, _ := ft_measure(8, 14, "Hello")
+	testing.expectf(t, abs(after - 2 * before) < 3, "%v -> %v", before, after)
+	testing.expect_value(t, shared, before)
+}

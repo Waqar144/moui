@@ -54,6 +54,7 @@ Text_State :: struct {
 	emoji:      Emoji_Font, // color emoji (see emoji.odin)
 	renderer:   ^sdl.Renderer,
 	density:    f32,
+	resized:    bool, // a font's size changed since the fonts were opened (text_set_font_size)
 	inited:     bool,
 	draws:      int, // text draws since the last reset (stats)
 }
@@ -180,10 +181,20 @@ text_init :: proc(renderer: ^sdl.Renderer, assets: string, density: f32, fonts: 
 	return true
 }
 
-// Window moved to a display with another pixel density: reopen the fonts.
+// Changes the size (logical px) of font `id`, e.g. to zoom a document. It takes effect at the next
+// text_set_density, which reopens the fonts once for any number of changed sizes.
+text_set_font_size :: proc(id: u16, size: f32) {
+	if int(id) >= text_state.n_fonts || text_state.defs[id].size == size {return}
+	text_state.defs[id].size = size
+	text_state.resized = true
+}
+
+// Reopens the fonts if the window moved to a display with another pixel density or a font's size
+// changed (text_set_font_size). Call between frames.
 text_set_density :: proc(assets: string, density: f32) {
-	if !text_state.inited || density == text_state.density {return}
-	log.infof("text: density %.2f -> %.2f", text_state.density, density)
+	if !text_state.inited || (density == text_state.density && !text_state.resized) {return}
+	if density != text_state.density {log.infof("text: density %.2f -> %.2f", text_state.density, density)}
+	text_state.resized = false
 	text_cache_clear()
 	text_state.density = density
 	ft_close()
