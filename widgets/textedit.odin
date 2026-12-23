@@ -16,9 +16,10 @@ import clay "deps:clay"
 //
 // Flags, set by the host before use (a zeroed Text_Edit is a single-line field without undo):
 // - multiline: wraps to the width its element had in the previous frame, Shift+Enter breaks the
-//   line, grows from one line up to TEXT_EDIT_MAX_LINES, then scrolls vertically to keep the
-//   caret visible. Single-line: line breaks and tabs become spaces, Up/Down are the host's,
-//   scrolls horizontally to keep the caret visible.
+//   line, grows from one line up to TEXT_EDIT_MAX_LINES, then scrolls vertically: to the
+//   caret when it moves or the text changes, and as a Clay scroll container by wheel and touch
+//   (Scroll_Area, or clay.UpdateScrollContainers). Single-line: line breaks and tabs become
+//   spaces, Up/Down are the host's, scrolls horizontally to keep the caret visible.
 // - mask: draws bullets (passwords): no copy or cut, no undo, the whole text is one word, and its
 //   bytes are zeroed when they leave the text.
 // - undo: keeps an undo history (shortcut + Z, Shift + shortcut + Z, shortcut + Y) of at most
@@ -70,6 +71,9 @@ Text_Edit :: struct {
 	scroll_y:       f32, // px hidden above the first visible line (multi-line)
 	lines:          [dynamic]textwrap.Line, // cache of the wrapped text
 	lines_key:      Lines_Key,
+	reveal:         bool, // an edit command ran: the next view scrolls to the caret (multi-line)
+	seen_caret:     int, // caret and lines_key of the last view: a change scrolls to the caret too
+	seen_lines:     Lines_Key,
 	dragging:       bool,
 	last_click:     f64,
 	last_click_pos: [2]f32,
@@ -97,7 +101,7 @@ te_wipe :: proc(te: ^Text_Edit) {
 	te.dragging = false
 	te.had_click = false
 	clear(&te.lines)
-	te.lines_key = {}
+	te.lines_key, te.seen_lines = {}, {}
 }
 
 te_text :: proc(te: ^Text_Edit) -> string {
@@ -285,6 +289,7 @@ te_prepare_vertical :: proc(te: ^Text_Edit) {
 te_command :: proc(te: ^Text_Edit, cmd: edit.Command) {
 	te_bind(te)
 	defer after_edit(te)
+	if cmd != .Copy {te.reveal = true}
 	#partial switch cmd {
 	case .Up, .Down, .Select_Up, .Select_Down, .Line_Start, .Line_End, .Select_Line_Start, .Select_Line_End:
 		te_prepare_vertical(te)
@@ -330,6 +335,7 @@ line_stop :: proc(te: ^Text_Edit, left: bool) -> (pos: int, ok: bool) {
 te_insert :: proc(te: ^Text_Edit, s: string) {
 	te_bind(te)
 	defer after_edit(te)
+	te.reveal = true
 	clean := strings.builder_make(0, len(s), context.temp_allocator)
 	defer if te.mask {mem.zero(raw_data(clean.buf), cap(clean.buf))}
 	brk: u8 = '\n' if te.multiline else ' '
@@ -469,6 +475,13 @@ te_mouse :: proc(te: ^Text_Edit, i: ^Input) {
 // Layout
 // ---------------------------------------------------------------------------
 
+// The Clay scroll container inside element te.id. Clay keeps scroll positions by element id, so
+// edits shown in turn under the same id (one per chat session) each get their own.
+@(private = "file")
+te_scroll_id :: proc(te: ^Text_Edit) -> clay.ElementId {
+	return clay.ID(te.id, u32(uintptr(te) >> 3))
+}
+
 // The edit: its visible lines, selection highlight, caret (when focused), placeholder when
 // empty. `id` must be unique and static. Its row is at least `min_h` high and grows with the
 // text (centred when shorter). hovered: the mouse is over the text (the host may show
@@ -494,11 +507,16 @@ text_edit_view :: proc(
 	vis_h := te_visible_h(te)
 	caret := te_caret(te)
 	caret_line, caret_x := textwrap.locate(text, lines, caret, te_measure, te)
+	scroll_id := te_scroll_id(te)
 	if te.multiline {
-		// keep the caret line visible
-		top := f32(caret_line) * lh
-		if top < te.scroll_y {te.scroll_y = top}
-		if top + lh > te.scroll_y + vis_h {te.scroll_y = top + lh - vis_h}
+		// where the wheel or a finger moved it (not found: not shown in the previous frame)
+		if d := clay.GetScrollContainerData(scroll_id); d.found {te.scroll_y = -d.scrollPosition.y}
+		if te.reveal || caret != te.seen_caret || te.lines_key != te.seen_lines {
+			top := f32(caret_line) * lh
+			if top < te.scroll_y {te.scroll_y = top}
+			if top + lh > te.scroll_y + vis_h {te.scroll_y = top + lh - vis_h}
+		}
+		te.reveal, te.seen_caret, te.seen_lines = false, caret, te.lines_key
 		te.scroll_y = clamp(te.scroll_y, 0, max(0, f32(n) * lh - vis_h))
 		te.scroll_x = 0
 	} else {
@@ -523,11 +541,23 @@ text_edit_view :: proc(
 	if clay.UI()(
 	{layout = {sizing = {clay.SizingGrow(), clay.SizingFixed(max(min_h, vis_h))}, childAlignment = {y = .Center}}},
 	) {
-		if clay.UI(clay.ID(id))(
-		{layout = {sizing = {clay.SizingGrow(), clay.SizingFixed(vis_h)}}, clip = {horizontal = true, vertical = true}},
-		) {
+		if clay.UI(clay.ID(id))({layout = {sizing = {clay.SizingGrow(), clay.SizingFixed(vis_h)}}}) {
 			hovered = clay.Hovered()
-			if clay.UI()({layout = {sizing = {clay.SizingGrow(), clay.SizingGrow()}}, custom = draw_list_custom(l)}) {}
+			if clay.UI(scroll_id)(
+			{
+				layout = {sizing = {clay.SizingGrow(), clay.SizingGrow()}},
+				clip = {horizontal = true, vertical = true, childOffset = {0, -te.scroll_y}},
+			},
+			) {
+				if d := clay.GetScrollContainerData(scroll_id); d.found {d.scrollPosition.y = -te.scroll_y}
+				// all the lines high, so Clay knows how far it scrolls; only the visible ones are drawn
+				if clay.UI()(
+				{
+					layout = {sizing = {clay.SizingGrow(), clay.SizingFixed(f32(n) * lh)}},
+					custom = draw_list_custom(l),
+				},
+				) {}
+			}
 		}
 	}
 
@@ -536,7 +566,7 @@ text_edit_view :: proc(
 	last := min(n - 1, int((te.scroll_y + vis_h - 0.5) / lh))
 	for li in first ..= last {
 		ln := lines[li]
-		x0, y := -te.scroll_x, f32(li) * lh - te.scroll_y
+		x0, y := -te.scroll_x, f32(li) * lh
 		a, b := clamp(sel_lo, ln.start, ln.end), clamp(sel_hi, ln.start, ln.end)
 		if sel_lo < sel_hi && b > a {
 			xa := te_measure(text[ln.start:a], te)

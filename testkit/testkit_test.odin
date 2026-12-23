@@ -147,6 +147,92 @@ typing_and_keys :: proc(t: ^testing.T) {
 	widgets.te_destroy(&s.field)
 }
 
+EDIT_LINES :: "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12"
+EDIT_LINE_H :: 20
+
+Edits_State :: struct {
+	edits: [2]widgets.Text_Edit,
+	shown: int,
+}
+
+// One of two multi-line edits, both under the id "edit" (like a chat composer per session).
+@(private = "file")
+build_edits :: proc(h: ^H) {
+	s := (^Edits_State)(h.user)
+	st := widgets.Text_Edit_Style {
+		font = {id = 0, size = 14, line_h = EDIT_LINE_H},
+		text = {255, 255, 255, 255},
+	}
+	te := &s.edits[s.shown]
+	widgets.te_mouse(te, &h.inp)
+	widgets.te_handle_input(te, &h.inp)
+	if clay.UI(clay.ID("root"))({layout = {sizing = {clay.SizingFixed(200), clay.SizingFit()}}}) {
+		widgets.text_edit_view(&st, te, "edit", true, "")
+	}
+}
+
+// The wheel scrolls a multi-line edit; it stays there until the caret or the text changes.
+@(test)
+wheel_scrolls_a_multiline_edit :: proc(t: ^testing.T) {
+	s: Edits_State
+	s.edits = {{multiline = true}, {multiline = true}}
+	defer for &te in s.edits {widgets.te_destroy(&te)}
+	for &te in s.edits {widgets.te_set(&te, EDIT_LINES)}
+	h := h_open(t)
+	h.user = &s
+	h_frame(h, build_edits)
+	h_frame(h)
+	te := &s.edits[0]
+	edit := clay.ID("edit")
+	bottom := f32(12 - widgets.TEXT_EDIT_MAX_LINES) * EDIT_LINE_H
+	testing.expect_value(t, te.scroll_y, bottom) // the caret is on the last line
+
+	h_wheel(h, 3, edit) // 10 px per unit
+	testing.expect_value(t, te.scroll_y, bottom - 30)
+	h_frame(h)
+	testing.expect_value(t, te.scroll_y, bottom - 30)
+	h_wheel(h, 100, edit) // clamped
+	h_frame(h)
+	testing.expect_value(t, te.scroll_y, 0)
+	testing.expect(t, h_has_text(h, "l1") && !h_has_text(h, "l12"), "first lines drawn")
+
+	// clicks hit the lines as scrolled
+	box, _ := h_element(h, edit)
+	h_wheel(h, -2, edit)
+	h_click_at(h, {box.x + 1, box.y + 5}) // 25 px into the text: second line
+	testing.expect_value(t, widgets.te_caret(te), 3)
+	testing.expect_value(t, te.scroll_y, 20)
+
+	// another edit under the same id has its own position
+	s.shown = 1
+	h_frame(h)
+	h_frame(h)
+	testing.expect_value(t, s.edits[1].scroll_y, bottom)
+	s.shown = 0
+	h_frame(h)
+	h_frame(h)
+	testing.expect_value(t, te.scroll_y, 20)
+
+	// typing and caret keys show the caret again (also when it cannot move), copying does not
+	h_key(h, .End, ctrl = true)
+	testing.expect_value(t, te.scroll_y, bottom)
+	h_wheel(h, 100, edit)
+	h_key(h, .C, ctrl = true)
+	testing.expect_value(t, te.scroll_y, 0)
+	h_key(h, .End, ctrl = true)
+	testing.expect_value(t, te.scroll_y, bottom)
+	h_wheel(h, 100, edit)
+	h_type(h, "x")
+	testing.expect_value(t, te.scroll_y, bottom)
+
+	// less text: nothing left to scroll
+	widgets.te_set(te, "one")
+	h_frame(h)
+	h_wheel(h, -5, edit)
+	h_frame(h)
+	testing.expect_value(t, te.scroll_y, 0)
+}
+
 @(test)
 drag_runs_press_moves_release :: proc(t: ^testing.T) {
 	s: State
