@@ -162,6 +162,7 @@ build_edits :: proc(h: ^H) {
 	st := widgets.Text_Edit_Style {
 		font = {id = 0, size = 14, line_h = EDIT_LINE_H},
 		text = {255, 255, 255, 255},
+		scrollbar = {thumb = {200, 0, 0, 200}, thumb_hot = {0, 200, 0, 200}, width = 6, min_len = 24, margin = 2, offset_x = 7},
 	}
 	te := &s.edits[s.shown]
 	widgets.te_mouse(te, &h.inp)
@@ -231,6 +232,61 @@ wheel_scrolls_a_multiline_edit :: proc(t: ^testing.T) {
 	h_wheel(h, -5, edit)
 	h_frame(h)
 	testing.expect_value(t, te.scroll_y, 0)
+}
+
+// The thumb of the edit's scrollbar: position, fade, and dragging it (which leaves the caret alone).
+@(test)
+scrollbar_of_a_multiline_edit :: proc(t: ^testing.T) {
+	s: Edits_State
+	s.edits[0] = {multiline = true}
+	te := &s.edits[0]
+	defer widgets.te_destroy(te)
+	widgets.te_set(te, "one")
+	h := h_open(t)
+	h.user = &s
+	h.time = 100
+	h_frame(h, build_edits)
+	edit := clay.ID("edit")
+	h_move(h, {50, 5})
+	h_frame(h)
+	testing.expect(t, !te.bar.laid_out, "one line: no thumb")
+	_, waits := widgets.scrollbar_next_wake(&te.bar, h.time)
+	testing.expect(t, !waits && !widgets.scrollbar_busy(&te.bar, h.time), "and nothing to wait for")
+
+	widgets.te_set(te, EDIT_LINES)
+	h_move(h, {500, 500})
+	h_frame(h)
+	box, _ := h_element(h, edit)
+	thumb :: proc(h: ^H, te: ^widgets.Text_Edit) -> clay.BoundingBox {
+		for r in h.rects {if r.box.width == 6 {return r.box}}
+		return {}
+	}
+	// 160 of 240 px shown: 2/3 of the 156 px track, at its end; right of the text
+	b := thumb(h, te)
+	testing.expect_value(t, b, clay.BoundingBox{box.x + box.width + 1, box.y + 54, 6, 104})
+
+	// fades out, waking once for it
+	at, ok := widgets.scrollbar_next_wake(&te.bar, h.time)
+	testing.expect(t, ok && at > h.time && at <= h.time + widgets.SCROLLBAR_HOLD_S, "wakes for the fade")
+	h.time = at + widgets.SCROLLBAR_FADE_S / 2
+	h_frame(h)
+	testing.expect(t, widgets.scrollbar_busy(&te.bar, h.time), "fading")
+	h.time = at + 1
+	h_frame(h)
+	_, ok = widgets.scrollbar_next_wake(&te.bar, h.time)
+	testing.expect(t, !ok && !widgets.scrollbar_busy(&te.bar, h.time), "idle once faded")
+	testing.expect_value(t, widgets.scrollbar_opacity(&te.bar, h.time), 0)
+	h_move(h, {50, 50})
+	testing.expect_value(t, widgets.scrollbar_opacity(&te.bar, h.time), 1) // back when the pointer moves over the text
+
+	// dragged half its way up, then past the top
+	caret := widgets.te_caret(te)
+	h_drag(h, {b.x + 3, b.y + 50}, {b.x + 3, b.y + 24})
+	testing.expect_value(t, te.scroll_y, 40)
+	h_drag(h, {b.x + 3, b.y + 24}, {20, -300}) // over the text: no selection
+	testing.expect_value(t, te.scroll_y, 0)
+	testing.expect_value(t, widgets.te_caret(te), caret)
+	testing.expect(t, !widgets.te_has_selection(te) && !te.bar.dragging)
 }
 
 @(test)

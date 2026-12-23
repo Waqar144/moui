@@ -34,7 +34,7 @@ Every package below is a separate import (e.g. `import "gui:widgets"`).
   `app_bar_config`, `menu_panel`, `menu_at`, `menu_item`, `popup_panel`, `modal_backdrop`, `modal_panel`;
   their style structs, `Text_Font`;
   `Draw_List` (what a `clay.Custom` element draws), `Scroll_Area` (wheel/touch scrolling of
-  Clay containers), `popup_fade` / `slide_panel_offset` (over an `anim.Animator`).
+  Clay containers), `Scrollbar` (overlay thumb of a container, draggable, fades out), `popup_fade` / `slide_panel_offset` (over an `anim.Animator`).
 - `backend/`: the only SDL package. Window and event loop, SDL events -> `widgets.Input`
   (`platform_input`), Clay render commands -> `SDL_Renderer` (`clay_sdl_render`), fonts from a
   `[]Font_Def` with FreeType + HarfBuzz (`text_init`), colour emoji.
@@ -93,7 +93,7 @@ box as your text; every other option is in the script's docstring.
 `widgets/` provides an opt-in built-in palette in `widgets/theme.odin`: `theme_dark()` and
 `theme_light()` return a `Theme` of generic UI tokens (surfaces, text, borders, accent/semantic
 colours, elevation shadow settings, radii and `control_h`). Style builders (`button_style`,
-`icon_button_style`, `menu_style`, `popup_style`, `modal_style`, `text_edit_style`,
+`icon_button_style`, `menu_style`, `popup_style`, `modal_style`, `text_edit_style`, `scrollbar_style`,
 `app_bar_style`) convert a `^Theme` into the widget `*_Style` structs. Widgets keep taking those
 `*_Style` structs directly, so apps with custom palettes do not have to use `Theme`.
 

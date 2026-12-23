@@ -268,6 +268,12 @@ menu_style :: proc(t: ^Theme, font: Text_Font, icon_font := Text_Font{}) -> Menu
 	}
 }
 
+scrollbar_style :: proc(t: ^Theme) -> Scrollbar_Style {
+	thumb, hot := t.text, t.text
+	thumb.a, hot.a = 80, 140
+	return {thumb = thumb, thumb_hot = hot, width = 6, min_len = 24, margin = 2}
+}
+
 text_edit_style :: proc(t: ^Theme, font: Text_Font) -> Text_Edit_Style {
 	sel := t.accent
 	sel.a = 90
@@ -276,6 +282,7 @@ text_edit_style :: proc(t: ^Theme, font: Text_Font) -> Text_Edit_Style {
 		text      = t.text,
 		muted     = t.text_muted,
 		selection = sel,
+		scrollbar = scrollbar_style(t),
 	}
 }
 

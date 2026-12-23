@@ -45,6 +45,7 @@ Text_Edit_Style :: struct {
 	muted:        clay.Color, // placeholder
 	selection:    clay.Color, // selection background
 	caret_hidden: bool, // the caret's off phase while blinking (the host owns the timing)
+	scrollbar:    Scrollbar_Style, // multi-line only (zero = none)
 }
 
 @(private = "file")
@@ -74,6 +75,8 @@ Text_Edit :: struct {
 	reveal:         bool, // an edit command ran: the next view scrolls to the caret (multi-line)
 	seen_caret:     int, // caret and lines_key of the last view: a change scrolls to the caret too
 	seen_lines:     Lines_Key,
+	bar:            Scrollbar, // the host redraws for its fade: scrollbar_busy, scrollbar_next_wake
+	bar_style:      Scrollbar_Style, // set by the view
 	dragging:       bool,
 	last_click:     f64,
 	last_click_pos: [2]f32,
@@ -427,12 +430,17 @@ te_offset_at :: proc(te: ^Text_Edit, box: clay.BoundingBox, p: [2]f32) -> int {
 }
 
 // Mouse: click places the caret (Shift+click extends, double click selects a word, all of a
-// masked text), drag with the left button extends. Works on the layout of the previous frame;
-// any focus state.
+// masked text), drag with the left button extends; the scrollbar's thumb goes first.
+// Works on the layout of the previous frame; any focus state.
 te_mouse :: proc(te: ^Text_Edit, i: ^Input) {
 	if te.id == "" {return}
 	el := clay.GetElementData(clay.ID(te.id))
 	if !el.found {
+		te.dragging = false
+		te.bar.dragging = false
+		return
+	}
+	if te.multiline && scrollbar_input(te.bar_style, &te.bar, te_scroll_id(te), i) {
 		te.dragging = false
 		return
 	}
@@ -498,6 +506,7 @@ text_edit_view :: proc(
 ) {
 	te.id = id
 	te.font = st.font
+	te.bar_style = st.scrollbar
 	te_bind(te)
 	te_update_width(te)
 	text := te_text(te)
@@ -542,7 +551,7 @@ text_edit_view :: proc(
 	{layout = {sizing = {clay.SizingGrow(), clay.SizingFixed(max(min_h, vis_h))}, childAlignment = {y = .Center}}},
 	) {
 		if clay.UI(clay.ID(id))({layout = {sizing = {clay.SizingGrow(), clay.SizingFixed(vis_h)}}}) {
-			hovered = clay.Hovered()
+			hovered = clay.Hovered() && !te.bar.dragging
 			if clay.UI(scroll_id)(
 			{
 				layout = {sizing = {clay.SizingGrow(), clay.SizingGrow()}},
@@ -558,6 +567,7 @@ text_edit_view :: proc(
 				},
 				) {}
 			}
+			if te.multiline {scrollbar_view(st.scrollbar, &te.bar, scroll_id, vis_h, f32(n) * lh, te.scroll_y)}
 		}
 	}
 
