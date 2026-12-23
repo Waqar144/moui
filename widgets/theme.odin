@@ -234,6 +234,14 @@ popup_style :: proc(t: ^Theme) -> Popup_Style {
 	}
 }
 
+toast_style :: proc(t: ^Theme, font: Text_Font) -> Toast_Style {
+	return {popup = popup_style(t), font = font, text = t.text, pad_x = 16, pad_y = 8, max_w = 520, z = 10}
+}
+
+tooltip_style :: proc(t: ^Theme, font: Text_Font) -> Tooltip_Style {
+	return {popup = popup_style(t), font = font, text = t.text, muted = t.text_muted, pad_x = 8, pad_y = 4, gap = 4, z = 30}
+}
+
 modal_style :: proc(t: ^Theme) -> Modal_Style {
 	return {
 		bg              = t.bg_elevated,

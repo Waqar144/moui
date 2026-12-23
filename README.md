@@ -31,7 +31,8 @@ Every package below is a separate import (e.g. `import "gui:widgets"`).
 - `widgets/`: the widgets and their platform contract: `Input` (keys, mouse, wheel, touch,
   time, screen size), `Key`, `Cursor`; host hooks `text_measurer`, `text_box_measurer` and `set_clipboard`;
   `Text_Edit` (single- or multi-line, masked, with or without undo; `text_edit_view` bare, `text_field` framed), `button`, `icon_button`, `pressed`,
-  `app_bar_config`, `menu_panel`, `menu_at`, `menu_item`, `popup_panel`, `modal_backdrop`, `modal_panel`;
+  `app_bar_config`, `menu_panel`, `menu_at`, `menu_item`, `popup_panel`, `modal_backdrop`, `modal_panel`,
+  `Toast` (`toast_show`, `toast_view`: a text for a few seconds), `tooltip`;
   their style structs, `Text_Font`;
   `Draw_List` (what a `clay.Custom` element draws), `Scroll_Area` (wheel/touch scrolling of
   Clay containers), `Scrollbar` (overlay thumb of a container, draggable, fades out), `popup_fade` / `slide_panel_offset` (over an `anim.Animator`).
@@ -95,7 +96,8 @@ box as your text; every other option is in the script's docstring.
 `widgets/` provides an opt-in built-in palette in `widgets/theme.odin`: `theme_dark()` and
 `theme_light()` return a `Theme` of generic UI tokens (surfaces, text, borders, accent/semantic
 colours, elevation shadow settings, radii and `control_h`). Style builders (`button_style`,
-`icon_button_style`, `menu_style`, `popup_style`, `modal_style`, `text_edit_style`, `scrollbar_style`,
+`icon_button_style`, `menu_style`, `popup_style`, `modal_style`, `toast_style`, `tooltip_style`,
+`text_edit_style`, `scrollbar_style`,
 `app_bar_style`) convert a `^Theme` into the widget `*_Style` structs. Widgets keep taking those
 `*_Style` structs directly, so apps with custom palettes do not have to use `Theme`.
 
