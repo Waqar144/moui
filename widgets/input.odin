@@ -40,6 +40,9 @@ Key :: enum u8 {
 	Digit_7,
 	Digit_8,
 	Digit_9,
+	Digit_0, // Digit_0, Plus and Minus: with ctrl only (apps: zoom)
+	Plus, // "+" or "=" (the same key on many layouts); Plus and Minus include key auto-repeat
+	Minus,
 }
 
 Keys :: bit_set[Key]
@@ -64,6 +67,7 @@ Input :: struct {
 	keys:            Keys, // pressed this frame
 	shift:           bool,
 	ctrl:            bool, // the shortcut modifier: Ctrl, Cmd on macOS (copy, select all, app shortcuts)
+	alt:             bool, // Alt, Option on macOS (where it is also `word`)
 	word:            bool, // moves and deletes by word: Ctrl, Option on macOS
 	chars:           [MAX_INPUT_CHARS]rune, // typed text this frame
 	n_chars:         int,

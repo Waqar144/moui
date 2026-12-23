@@ -214,6 +214,12 @@ handle_event :: proc(i: ^Input, e: ^sdl.Event, dropped: ^[dynamic]string) {
 			if ctrl && !ev {i.keys += {.K}}
 		case sdl.K_1, sdl.K_2, sdl.K_3, sdl.K_4, sdl.K_5, sdl.K_6, sdl.K_7, sdl.K_8, sdl.K_9:
 			if ctrl && !ev {i.keys += {widgets.Key(int(widgets.Key.Digit_1) + int(k.key - sdl.K_1))}}
+		case sdl.K_0, sdl.K_KP_0:
+			if ctrl && !ev {i.keys += {.Digit_0}}
+		case sdl.K_PLUS, sdl.K_EQUALS, sdl.K_KP_PLUS:
+			if ctrl {i.keys += {.Plus}}
+		case sdl.K_MINUS, sdl.K_KP_MINUS:
+			if ctrl {i.keys += {.Minus}}
 		case sdl.K_V:
 			if ctrl && !ev {
 				i.keys += {.Paste}
@@ -315,8 +321,9 @@ platform_input :: proc(wait := false, wake_at: f64 = -1) -> (i: Input) {
 	mods := sdl.GetModState()
 	i.shift = .LSHIFT in mods || .RSHIFT in mods
 	i.ctrl = shortcut_mod(mods)
+	i.alt = .LALT in mods || .RALT in mods
 	when ODIN_OS == .Darwin {
-		i.word = .LALT in mods || .RALT in mods
+		i.word = i.alt
 	} else {
 		i.word = i.ctrl
 	}
